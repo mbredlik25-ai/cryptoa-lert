@@ -5,9 +5,8 @@ import logging
 import time
 from typing import Any
 
-from telethon import TelegramClient, errors
+from telethon import TelegramClient
 from telethon.events import NewMessage
-from telethon.tl.types import InputPeerChannel, InputPeerChat, User, Channel, Chat
 from telethon.errors import SessionPasswordNeededError
 
 from .config import TelegramConfig
@@ -54,15 +53,7 @@ class TelegramListener:
             app_version="1.0",
         )
 
-        # Register auto-reconnect
-        @self._client.on(errors.RpcCallFailError)
-        @self._client.on(errors.DisconnectionError)
-        @self._client.on(errors.FloodWaitError)
-        async def _on_disconnect(e):
-            logger.warning(f"Telegram connection issue: {type(e).__name__}: {e}")
-            if isinstance(e, errors.FloodWaitError):
-                logger.warning(f"Flood wait: sleeping {e.seconds}s")
-                await asyncio.sleep(e.seconds + 1)
+        # Telethon has built-in auto-reconnect; we only handle FloodWait explicitly
 
         await self._client.connect()
 
