@@ -55,7 +55,7 @@ class TelegramListener:
         )
 
         # Register auto-reconnect
-        @self._client.on(errors.RpcCallError)
+        @self._client.on(errors.RpcCallFailError)
         @self._client.on(errors.DisconnectionError)
         @self._client.on(errors.FloodWaitError)
         async def _on_disconnect(e):

@@ -112,6 +112,29 @@ def load_config(path: str | Path = "config.yaml") -> Config:
 
     cfg = Config()
 
+    # Helper: parse env value — JSON if possible, else string
+    def _parse_env_value(key: str, val: str) -> Any:
+        if not isinstance(val, str):
+            return val
+        val_stripped = val.strip()
+        if val_stripped.startswith("[") or val_stripped.startswith("{"):
+            try:
+                return json.loads(val_stripped)
+            except json.JSONDecodeError:
+                pass
+        # bool
+        if val_stripped.lower() in ("true", "false"):
+            return val_stripped.lower() == "true"
+        # int/float
+        try:
+            return int(val_stripped)
+        except ValueError:
+            pass
+        try:
+            return float(val_stripped)
+        except ValueError:
+            return val
+
     # Telegram
     t = raw.get("telegram", {})
     cfg.telegram = TelegramConfig(
@@ -122,6 +145,12 @@ def load_config(path: str | Path = "config.yaml") -> Config:
         catch_up_on_start=bool(t.get("catch_up_on_start", True)),
         catch_up_limit=int(t.get("catch_up_limit", 50)),
     )
+    # Override telegram channels from env if present
+    env_channels_raw = os.environ.get("CRYPTOALERT_TELEGRAM_CHANNELS")
+    if env_channels_raw:
+        parsed = _parse_env_value("channels", env_channels_raw)
+        if isinstance(parsed, list):
+            cfg.telegram.channels = [str(c) for c in parsed]
 
     # AI
     a = raw.get("ai", {})
