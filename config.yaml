@@ -1,0 +1,53 @@
+# Crypto Opportunity Alert Configuration
+
+telegram:
+  # Get from https://my.telegram.org/apps
+  api_id: "YOUR_API_ID"
+  api_hash: "YOUR_API_HASH"
+  session_name: "crypto_alert"
+  channels:
+    - "crypto_signals_channel"
+    # - "another_channel"
+    # Add usernames or invite links of channels/groups to monitor
+  catch_up_on_start: true
+  catch_up_limit: 50
+
+ai:
+  # Google Gemini (free tier at https://aistudio.google.com/apikey)
+  provider: "google"
+  api_key: "YOUR_GEMINI_API_KEY"
+  model: "gemini-2.0-flash"
+  max_concurrent_requests: 10
+  request_timeout: 15.0
+  retry_max_attempts: 3
+  retry_initial_delay: 1.0
+  retry_backoff_multiplier: 2.0
+  retry_max_delay: 30.0
+  rpm_limit: 15
+  # For OpenAI-compatible APIs (e.g., Groq, OpenRouter), set:
+  # base_url: "https://api.example.com/v1"
+
+pushover:
+  # Get from https://pushover.net
+  user_key: "YOUR_PUSHOVER_USER_KEY"
+  api_token: "YOUR_PUSHOVER_API_TOKEN"
+  device: ""                    # Optional: target specific device
+  sound: "siren"               # Pushover sound: siren, alien, bicycle, etc.
+  priority: 2                  # 2 = high priority (requires + retry)
+  retry: 60                    # Retry every 60 seconds (for priority=2)
+  expire: 600                  # Stop retrying after 10 minutes
+  enabled: false               # Set to true to actually send notifications
+
+dedup:
+  enabled: true
+  max_tracked_alerts: 20       # Max alerts in dedup history
+  history_window_minutes: 60   # How long to track for dedup
+  significance_threshold: 0.6  # AI confidence for significance check
+
+database:
+  path: "alerts.db"
+
+analysis:
+  # Additional analysis parameters (reserved for future use)
+  context_window_minutes: 30   # How far back to look for context
+  max_context_messages: 15    # Max messages to send to AI for context
