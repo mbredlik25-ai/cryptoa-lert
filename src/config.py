@@ -72,9 +72,12 @@ def load_config(path: str | Path = "config.yaml") -> Config:
     """Load configuration from YAML file with env var overrides."""
     cfg_path = Path(path)
     if not cfg_path.is_absolute():
-        # Look relative to the project root (where this script lives)
+        # Look relative to the project root (parent of src/)
         project_root = Path(__file__).resolve().parent.parent
         cfg_path = project_root / path
+        if not cfg_path.exists():
+            # Fallback: try current working directory (Railway /app)
+            cfg_path = Path.cwd() / path
 
     if not cfg_path.exists():
         raise FileNotFoundError(f"Config file not found: {cfg_path}")
