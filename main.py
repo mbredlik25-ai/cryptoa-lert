@@ -255,7 +255,7 @@ def main():
 
     if not Path(config_path).is_absolute():
         script_dir = Path(__file__).resolve().parent
-        config_path = (script_dir.parent / config_path).resolve()
+        config_path = (script_dir / config_path).resolve()
 
     app = CryptoAlertApp(str(config_path))
     try:
