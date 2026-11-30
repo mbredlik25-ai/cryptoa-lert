@@ -58,8 +58,11 @@ class TelegramListener:
         await self._client.connect()
 
         if not await self._client.is_user_authorized():
-            logger.info("Session not authorized. Please log in.")
-            phone = input("Phone number (with country code, e.g. +380xxxxxxxxx): ")
+            import os
+            phone = os.environ.get("CRYPTOALERT_TELEGRAM_PHONE", "").strip()
+            if not phone:
+                phone = input("Phone number (with country code, e.g. +380xxxxxxxxx): ")
+            logger.info("Session not authorized. Sending code...")
             await self._client.send_code_request(phone)
             code = input("Verification code: ")
             try:
@@ -68,6 +71,9 @@ class TelegramListener:
                 password = input("2FA password: ")
                 await self._client.sign_in(password=password)
             logger.info("Authorization successful")
+            # Persist session file
+            await self._client.disconnect()
+            await self._client.connect()
 
         # Resolve channels/groups
         self._entities = await self._resolve_entities()

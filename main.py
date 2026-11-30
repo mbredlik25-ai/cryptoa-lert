@@ -27,6 +27,18 @@ class CryptoAlertApp:
         self._cfg = load_config(config_path)
         self._log = setup_logging(level="INFO")
 
+        # Use persistent storage if mounted (Railway volume -> /data)
+        import os
+        data_dir = os.environ.get("CRYPTOALERT_DATA_DIR", "")
+        if not data_dir and os.path.isdir("/data"):
+            data_dir = "/data"
+        if data_dir:
+            session_dir = os.path.join(data_dir, "session")
+            os.makedirs(session_dir, exist_ok=True)
+            self._cfg.database = {"path": os.path.join(data_dir, "alerts.db")}
+            self._cfg.telegram.session_name = os.path.join(session_dir, "crypto_alert")
+            self._log.info(f"Using persistent data dir: {data_dir}")
+
         self._storage = Storage(self._cfg.database.get("path", "alerts.db"))
         self._telegram = TelegramListener(self._cfg.telegram)
         self._telegram._storage = self._storage
