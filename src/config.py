@@ -28,7 +28,7 @@ class TelegramConfig:
 class AIConfig:
     provider: str = "google"
     api_key: str = ""
-    model: str = "gemini-2.0-flash"
+    model: str = "gemini-3.8-flash"
     base_url: str = ""  # For OpenAI-compatible APIs
     max_concurrent_requests: int = 10
     request_timeout: float = 15.0
@@ -158,7 +158,7 @@ def load_config(path: str | Path = "config.yaml") -> Config:
     cfg.ai = AIConfig(
         provider=str(a.get("provider", "google")),
         api_key=str(a.get("api_key", _get_env("AI_API_KEY", ""))),
-        model=str(a.get("model", "gemini-2.0-flash")),
+        model=str(a.get("model", "gemini-3.8-flash")),
         base_url=str(a.get("base_url", "")),
         max_concurrent_requests=int(a.get("max_concurrent_requests", 10)),
         request_timeout=float(a.get("request_timeout", 15.0)),
