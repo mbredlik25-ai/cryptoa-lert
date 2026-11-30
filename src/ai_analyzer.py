@@ -134,19 +134,39 @@ class AIAnalyzer:
                 data = json.loads(text)
                 break
 
-            except genai.errors.ClientError as e:
+            except genai.errors.APIError as e:
                 last_error = e
-                if "rate" in str(e).lower() or "quota" in str(e).lower() or "RESOURCE_EXHAUSTED" in str(e):
-                    logger.warning(f"Rate limit hit (attempt {attempt + 1}/{self._config.retry_max_attempts}): {e}")
+                code = getattr(e, "code", 0)
+
+                # 404 = model name doesn't exist. Retrying is pointless — fail fast.
+                if code == 404:
+                    logger.error(f"Model '{self._config.model}' not found (404). "
+                                 f"Update CRYPTOALERT_AI_MODEL / config model name. Not retrying.")
+                    return AnalysisResult(
+                        decision="IGNORE", confidence=0.0, event_type="NONE",
+                        asset=None, summary="Model unavailable",
+                        reason=f"404: model '{self._config.model}' not found",
+                        dedup_key=None, latency_ms=(time.monotonic() - start) * 1000,
+                    )
+
+                # 429 = rate limited. Honor the server-provided retryDelay if present.
+                retry_delay = self._extract_retry_delay(e)
+                if retry_delay is not None:
+                    wait = min(retry_delay + 1, self._config.retry_max_delay)
+                    logger.warning(f"Rate limit hit (attempt {attempt + 1}/{self._config.retry_max_attempts}). "
+                                   f"Waiting {wait:.0f}s per server retryDelay.")
+                    await asyncio.sleep(wait)
+                    self._rpm_counter = 0
+                    self._rpm_reset_time = time.monotonic() + 60.0
                 else:
-                    logger.error(f"AI request failed (attempt {attempt + 1}): {e}")
-                await asyncio.sleep(delay)
-                delay = min(delay * self._config.retry_backoff_multiplier, self._config.retry_max_delay)
+                    logger.warning(f"AI request failed (attempt {attempt + 1}/{self._config.retry_max_attempts}): {e}")
+                    await asyncio.sleep(delay)
+                    delay = min(delay * self._config.retry_backoff_multiplier, self._config.retry_max_delay)
                 attempt += 1
 
             except Exception as e:
                 last_error = e
-                logger.error(f"AI request failed (attempt {attempt + 1}): {e}")
+                logger.error(f"AI request failed (attempt {attempt + 1}/{self._config.retry_max_attempts}): {e}")
                 await asyncio.sleep(delay)
                 delay = min(delay * self._config.retry_backoff_multiplier, self._config.retry_max_delay)
                 attempt += 1
@@ -179,6 +199,39 @@ class AIAnalyzer:
             dedup_key=data.get("dedup_key"),
             latency_ms=latency,
         )
+
+    @staticmethod
+    def _extract_retry_delay(e: Exception) -> float | None:
+        """Extract server-suggested retry delay from a 429 response.
+
+        Google embeds it in error.details[].RetryInfo.retryDelay (e.g. '39.68s').
+        e.details is the full response body: {'error': {..., 'details': [...]}}.
+        Returns seconds to wait, or None if not present.
+        """
+        details = getattr(e, "details", None)
+        if isinstance(details, str):
+            try:
+                details = json.loads(details)
+            except (json.JSONDecodeError, ValueError):
+                return None
+        if not isinstance(details, dict):
+            return None
+
+        # details may be the full body ('error' wrapper) or the error object itself
+        err = details.get("error") if isinstance(details.get("error"), dict) else details
+        for item in err.get("details") or []:
+            if not isinstance(item, dict):
+                continue
+            for key in ("retryDelay", "retry_delay"):
+                val = item.get(key)
+                if isinstance(val, str) and val.endswith("s"):
+                    try:
+                        return float(val[:-1])
+                    except ValueError:
+                        pass
+                if isinstance(val, (int, float)):
+                    return float(val)
+        return None
 
     async def _check_rpm(self):
         """Simple RPM limiter with minute window reset. Thread-safe."""
